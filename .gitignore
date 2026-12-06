@@ -14,3 +14,5 @@
 *.map
 __pycache__/
 *.pyc
+
+!**/.env.example

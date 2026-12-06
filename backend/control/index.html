@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>瓦力遥控台</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;color:#f7f6f2;background:#171818}
+body{margin:0}main{max-width:780px;margin:auto;padding:20px max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+h1{color:#ffd360;margin:0;font-size:1.55rem}h2{font-size:1rem;margin:0 0 12px}
+form,details,.controller{background:#242625;border:1px solid #464842;border-radius:18px;padding:14px;margin:12px 0}
+label{display:block;margin-bottom:8px}input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #62645f}
+input{max-width:100%;box-sizing:border-box}button{cursor:pointer;background:#363932;color:#fff;min-height:44px}
+button:disabled{opacity:.45;cursor:default}.primary{background:#ffd360;color:#171818;font-weight:700}
+.controller{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pad,.actions{display:grid;gap:6px}.pad{grid-template-columns:repeat(3,minmax(0,1fr))}.actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.controller button{min-width:0;min-height:54px;padding:4px;font-size:clamp(.75rem,3.4vw,1rem);touch-action:manipulation;user-select:none}
+.actions button{border-radius:22px;background:#574421}.actions .arm{background:#303954}
+.controller button:active:not(:disabled){filter:brightness(1.35)}
+.pad button{touch-action:none;-webkit-touch-callout:none}
+summary{cursor:pointer;padding:6px 0}#connect[hidden]{display:none}
+.stop{background:#9b3031}.servo{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin:12px 0}
+.servo input[type=range]{grid-column:1/-1;width:100%;margin:0;min-height:44px;padding:0;accent-color:#ffd360}
+.servo output{font-variant-numeric:tabular-nums}
+.servo label{margin:0}#status{min-height:1.5em;color:#ffd360}fieldset{border:0;padding:0;margin:0;min-width:0}
+</style>
+<main>
+  <h1>瓦力遥控台</h1>
+  <form id="connect">
+    <label>瓦力专属 ID <input name="id" required minlength="24" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <button class="primary">连接瓦力</button>
+  </form>
+  <p id="status" role="status">尚未连接</p>
+  <fieldset id="controls" disabled>
+    <div class="controller">
+    <section><h2>方向</h2>
+      <div class="pad">
+        <span></span><button data-action="forward">▲ 前进</button><span></span>
+        <button data-action="left">◀ 左转</button><button class="stop" data-action="stop">停止</button><button data-action="right">右转 ▶</button>
+        <span></span><button data-action="back">▼ 后退</button>
+      </div>
+    </section>
+    <section><h2>动作</h2>
+      <div class="actions">
+        <button data-servo="7" data-angle="170">抬头</button><button data-servo="7" data-angle="85" aria-label="抬头机构回正">回正</button>
+        <button data-servo="6" data-angle="100">低头</button><button data-servo="6" data-angle="40" aria-label="低头机构回正">回正</button>
+        <button data-servo="5" data-angle="125">头向左</button><button data-servo="5" data-angle="90">头向右</button>
+        <button data-servo="5" data-angle="108" style="grid-column:1/-1">头回正</button>
+        <button class="arm" data-servo="1" data-angle="110">抬左臂</button><button class="arm" data-servo="2" data-angle="110">抬右臂</button>
+        <button class="arm" data-servo="1" data-angle="45">降左臂</button><button class="arm" data-servo="2" data-angle="45">降右臂</button>
+        <button data-servo="4" data-angle="100">抬左眼</button><button data-servo="3" data-angle="80">抬右眼</button>
+        <button data-servo="4" data-angle="140">降左眼</button><button data-servo="3" data-angle="40">降右眼</button>
+      </div>
+    </section></div>
+    <details><summary>精确角度调试</summary><div id="servos"></div></details>
+  </fieldset>
+</main>
+<script type="module">
+const form = document.querySelector('#connect');
+const status = document.querySelector('#status');
+const controls = document.querySelector('#controls');
+let token = '', name = '', connecting = false, pending = false;
+let driveTimer = null, drivePress = null, driveRequest = null;
+async function api(path, body) {
+  const response = await fetch('api/' + path, {
+    method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
+    body:JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+async function refresh() {
+  if (!token || pending || connecting) return;
+  const current = token;
+  try {
+    const {online} = await api('status', {});
+    if (token !== current || pending || connecting) return;
+    controls.disabled = !online;
+    status.textContent = online ? name + '已在线' : name + '等待上线';
+  } catch (error) {
+    if (token !== current) return;
+    controls.disabled = true;
+    status.textContent = error.message;
+  }
+}
+async function connectDevice(id) {
+  if (connecting) return;
+  stopDrive();
+  connecting = controls.disabled = true;
+  token = '';
+  status.textContent = '正在连接瓦力…';
+  try {
+    ({token, name} = await api('connect', {id}));
+    form.hidden = true;
+  } catch (error) {
+    status.textContent = error.message;
+    form.hidden = false;
+  }
+  finally { connecting = false; }
+  await refresh();
+}
+form.onsubmit = event => {
+  event.preventDefault();
+  connectDevice(form.elements.id.value.trim());
+};
+async function send(body) {
+  if (pending && body.action !== 'stop') return;
+  const current = token;
+  pending = true;
+  try {
+    await api('control', body);
+    if (token === current) status.textContent = name + '指令已发送';
+  } catch (error) { if (token === current) status.textContent = error.message; }
+  finally { pending = false; }
+}
+function renewDrive(press) {
+  if (drivePress !== press || driveRequest || controls.disabled) return;
+  const request = api('control', {action:press.action});
+  driveRequest = request;
+  request.catch(error => {
+    if (drivePress === press) {
+      stopDrive();
+      status.textContent = error.message;
+    }
+  }).finally(() => {
+    if (driveRequest === request) driveRequest = null;
+  });
+}
+function stopDrive(force = false) {
+  if (!drivePress && !force) return;
+  drivePress = null;
+  clearInterval(driveTimer);
+  driveTimer = null;
+  if (!token) return;
+  const previous = driveRequest;
+  const currentToken = token;
+  api('control', {action:'stop'}).catch(() => {});
+  if (previous) previous.finally(() => {
+    if (!drivePress && token === currentToken)
+      api('control', {action:'stop'}).catch(() => {});
+  }).catch(() => {});
+}
+for (const button of document.querySelectorAll('.pad [data-action]')) {
+  const action = button.dataset.action;
+  if (action === 'stop') {
+    button.onclick = () => stopDrive(true);
+    continue;
+  }
+  button.onpointerdown = event => {
+    if (event.button !== 0 || !event.isPrimary || drivePress || !token) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    const press = {action, pointerId:event.pointerId};
+    drivePress = press;
+    renewDrive(press);
+    driveTimer = setInterval(() => renewDrive(press), 150);
+  };
+  const release = event => {
+    if (drivePress?.pointerId === event.pointerId) stopDrive();
+  };
+  button.onpointerup = release;
+  button.onpointercancel = release;
+  button.onlostpointercapture = release;
+  button.onkeydown = event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) send({action});
+  };
+  button.oncontextmenu = event => event.preventDefault();
+}
+window.addEventListener('blur', () => stopDrive());
+window.addEventListener('pagehide', () => stopDrive());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopDrive();
+});
+for (const button of document.querySelectorAll('[data-servo]'))
+  button.onclick = () => send({action:'servo', id:Number(button.dataset.servo), angle:Number(button.dataset.angle)});
+for (const [id, title, min, max, initial] of [
+  [7,'抬头机构',85,170,85],[6,'低头机构',40,100,100],[5,'脖子左右转',10,170,108],
+  [1,'左手臂',10,170,90],[2,'右手臂',10,170,90],[3,'右眼',40,80,60],[4,'左眼',100,140,120]
+]) {
+  const row = document.createElement('div');
+  row.className = 'servo';
+  row.innerHTML = `<label for="servo-${id}">${title}</label>
+    <output for="servo-${id}">${initial}°</output>
+    <input id="servo-${id}" type="range" min="${min}" max="${max}" value="${initial}">`;
+  const input = row.querySelector('input');
+  input.oninput = () => {
+    row.querySelector('output').value = input.value + '°';
+  };
+  input.onchange = () => send({action:'servo', id, angle:input.valueAsNumber});
+  document.querySelector('#servos').append(row);
+}
+setInterval(refresh, 2000);
+const linkId = new URLSearchParams(location.hash.slice(1)).get('id');
+if (linkId && /^[a-zA-Z0-9_-]{24,40}$/.test(linkId)) {
+  form.hidden = true;
+  connectDevice(linkId);
+}
+</script>
+</html>

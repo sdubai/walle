@@ -1,0 +1,12 @@
+# Reuse the already deployed Huawei SIS runtime without downloading dependencies.
+ARG BASE_IMAGE=wali/xiaozhi-server:huawei-sis
+FROM ${BASE_IMAGE}
+WORKDIR /opt/xiaozhi-esp32-server
+COPY core/http_server.py core/http_server.py
+COPY core/handle/intentHandler.py core/handle/intentHandler.py
+COPY core/api/camera_handler.py core/api/camera_handler.py
+COPY core/utils/camera_vision.py core/utils/camera_vision.py
+COPY core/providers/tools/server_plugins/plugin_executor.py core/providers/tools/server_plugins/plugin_executor.py
+COPY plugins_func/functions/describe_camera_view.py plugins_func/functions/describe_camera_view.py
+COPY core/utils/robot_introduction.py core/utils/robot_introduction.py
+COPY core/providers/tools/device_mcp/mcp_executor.py core/providers/tools/device_mcp/mcp_executor.py

@@ -1,0 +1,8 @@
+# Offline weather overlay on the existing deployed camera/voice runtime.
+ARG BASE_IMAGE=wali/xiaozhi-server:huawei-sis-camera
+FROM ${BASE_IMAGE}
+WORKDIR /opt/xiaozhi-esp32-server
+COPY plugins_func/functions/get_weather.py plugins_func/functions/get_weather.py
+COPY plugins_func/functions/weather_openmeteo.py plugins_func/functions/weather_openmeteo.py
+COPY core/utils/prompt_manager.py core/utils/prompt_manager.py
+COPY agent-base-prompt.txt agent-base-prompt.txt

@@ -12,6 +12,7 @@
                                   └── Wi-Fi → 小智语音后台 / MQTT 控制服务
 ```
 
+- [后台源码与部署说明](backend/README.md)：小智语音服务、管理后台和手机遥控服务。
 - [单板固件工程](firmware/walle-single/)：基于小智 ESP32 固件的 ESP-IDF 工程。
 - [单板编译与配置](firmware/walle-single/README.md)：环境、编译、烧录及配置步骤。
 - [PCB V1.0 接线和装配](hardware/pcb-v1/接线与装配说明.md)：接口、针序与供电。
