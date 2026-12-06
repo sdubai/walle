@@ -1,0 +1,16 @@
+.DS_Store
+._*
+**/build/
+**/build-artifacts/
+**/managed_components/
+**/sdkconfig
+**/sdkconfig.old
+**/dependencies.lock
+**/secrets.*
+.env
+.env.*
+*.bin
+*.elf
+*.map
+__pycache__/
+*.pyc
